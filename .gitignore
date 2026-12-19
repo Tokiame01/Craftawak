@@ -1,0 +1,11 @@
+.env
+tests/
+storage/logs/*.log
+storage/emails/*.html
+public/uploads/products/*
+!public/uploads/products/.htaccess
+!public/uploads/products/index.php
+*.DS_Store
+Thumbs.db
+vendor/
+node_modules/
