@@ -799,12 +799,13 @@ final class MysqlRepository
             $params[':dt'] = $filters['date_to'];
         }
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-        $sql = "SELECT o.*, u.full_name AS member_name, u.email AS member_email, COUNT(oi.id) AS item_count
+        $sql = "SELECT o.*, u.full_name AS member_name, u.email AS member_email,
+                       pay.status AS payment_status,
+                       (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
                 FROM orders o
                 INNER JOIN users u ON u.id = o.user_id
-                LEFT JOIN order_items oi ON oi.order_id = o.id
+                LEFT JOIN payments pay ON pay.order_id = o.id AND pay.transaction_ref = o.payment_reference
                 $whereSql
-                GROUP BY o.id
                 ORDER BY o.created_at DESC";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -839,6 +840,24 @@ final class MysqlRepository
                 );
             }
 
+            // Confirm the same dummy payment that checkout created. Keep it in this transaction.
+            $paymentConfirmed = $order['status'] === 'Pending Payment' && $newStatus === 'Confirmed';
+            if ($paymentConfirmed) {
+                $pay = $this->pdo->prepare(
+                    "UPDATE payments SET status = 'Paid', paid_at = :paid_at
+                     WHERE order_id = :oid AND transaction_ref = :ref
+                       AND status = 'Pending' AND paid_at IS NULL"
+                );
+                $pay->execute([
+                    ':paid_at' => date('Y-m-d H:i:s'),
+                    ':oid'     => $orderId,
+                    ':ref'     => $order['payment_reference'],
+                ]);
+                if ($pay->rowCount() !== 1) {
+                    throw new DomainException('Expected one matching pending payment. Check the payment record.');
+                }
+            }
+
             if (BusinessRules::shouldRestoreStockOnCancel($order['status'], $newStatus)) {
                 $rStmt = $this->pdo->prepare('UPDATE products SET stock = stock + :qty WHERE id = :pid');
                 foreach ($order['items'] as $item) {
@@ -851,12 +870,19 @@ final class MysqlRepository
                 'order_status_change',
                 'orders',
                 $orderId,
-                'Updated order ' . $order['order_number'] . ' status',
+                'Updated order ' . $order['order_number'] . ' status'
+                    . ($paymentConfirmed ? ' and marked the payment as Paid' : ''),
                 $order['status'],
                 $newStatus
             );
-            $this->pdo->commit();
-            return $this->getOrderById($orderId);
+            $updated = $this->getOrderById($orderId);
+            if ($updated === null || $updated['status'] !== $newStatus) {
+                throw new \RuntimeException('Cannot verify the updated order.');
+            }
+            if (!$this->pdo->commit()) {
+                throw new \RuntimeException('Order update commit could not be confirmed.');
+            }
+            return $updated;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -950,8 +976,8 @@ final class MysqlRepository
 
         $kpiStmt = $this->pdo->prepare(
             "SELECT COUNT(*) AS transactions,
-                    COALESCE(SUM(CASE WHEN o.status NOT IN ('Cancelled','Failed') THEN o.total_amount ELSE 0 END), 0) AS total_sales,
-                    COALESCE(SUM(CASE WHEN o.status NOT IN ('Cancelled','Failed') THEN o.platform_commission ELSE 0 END), 0) AS total_commission
+                    COALESCE(SUM(CASE WHEN o.status IN ('Confirmed','Processing','Completed') THEN o.total_amount ELSE 0 END), 0) AS total_sales,
+                    COALESCE(SUM(CASE WHEN o.status IN ('Confirmed','Processing','Completed') THEN o.platform_commission ELSE 0 END), 0) AS total_commission
              FROM orders o $whereSql"
         );
         $kpiStmt->execute($params);
@@ -969,7 +995,7 @@ final class MysqlRepository
 
         // Sales by Category (JOIN + GROUP BY + SUM)
         $catWhere = $where;
-        $catWhere[] = "o.status NOT IN ('Cancelled','Failed')";
+        $catWhere[] = "o.status IN ('Confirmed','Processing','Completed')";
         $catParams = $params;
         if (!empty($filters['category_id'])) {
             $catWhere[] = 'c.id = :cat_id_exact';
@@ -990,7 +1016,7 @@ final class MysqlRepository
 
         // Sales over Time (monthly GROUP BY)
         $timeWhere = $where;
-        $timeWhere[] = "o.status NOT IN ('Cancelled','Failed')";
+        $timeWhere[] = "o.status IN ('Confirmed','Processing','Completed')";
         $timeStmt = $this->pdo->prepare(
             "SELECT DATE_FORMAT(o.created_at, '%Y-%m') AS period, ROUND(SUM(o.total_amount), 2) AS sales, COUNT(*) AS orders
              FROM orders o
