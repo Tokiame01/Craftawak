@@ -574,6 +574,10 @@ final class MysqlRepository
      */
     public function createOrderAtomic(int $userId, array $checkoutData, string $paymentOutcome = 'success'): array
     {
+        if (!in_array($paymentOutcome, ['success', 'pending', 'fail'], true)) {
+            throw new DomainException('Invalid simulated payment outcome.');
+        }
+
         $user = $this->getUserById($userId);
         if (!$user) {
             throw new DomainException('Member account not found.');
@@ -840,16 +844,24 @@ final class MysqlRepository
                 );
             }
 
-            // Confirm the same dummy payment that checkout created. Keep it in this transaction.
-            $paymentConfirmed = $order['status'] === 'Pending Payment' && $newStatus === 'Confirmed';
-            if ($paymentConfirmed) {
+            // A pending payment can be settled or explicitly failed. Cancellation is
+            // a separate order action and does not imply that a refund occurred.
+            $paymentStatus = $order['status'] === 'Pending Payment'
+                ? match ($newStatus) {
+                    'Confirmed' => 'Paid',
+                    'Failed'    => 'Failed',
+                    default     => null,
+                }
+                : null;
+            if ($paymentStatus !== null) {
                 $pay = $this->pdo->prepare(
-                    "UPDATE payments SET status = 'Paid', paid_at = :paid_at
+                    "UPDATE payments SET status = :payment_status, paid_at = :paid_at
                      WHERE order_id = :oid AND transaction_ref = :ref
                        AND status = 'Pending' AND paid_at IS NULL"
                 );
                 $pay->execute([
-                    ':paid_at' => date('Y-m-d H:i:s'),
+                    ':payment_status' => $paymentStatus,
+                    ':paid_at' => $paymentStatus === 'Paid' ? date('Y-m-d H:i:s') : null,
                     ':oid'     => $orderId,
                     ':ref'     => $order['payment_reference'],
                 ]);
@@ -871,7 +883,7 @@ final class MysqlRepository
                 'orders',
                 $orderId,
                 'Updated order ' . $order['order_number'] . ' status'
-                    . ($paymentConfirmed ? ' and marked the payment as Paid' : ''),
+                    . ($paymentStatus !== null ? ' and marked the payment as ' . $paymentStatus : ''),
                 $order['status'],
                 $newStatus
             );
