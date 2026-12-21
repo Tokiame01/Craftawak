@@ -720,8 +720,15 @@ final class MysqlRepository
             // 8. Clear member cart inside the same transaction
             $this->clearCart($userId, '');
 
-            $this->pdo->commit();
-            return $this->getOrderById($orderId);
+            // Load receipt data while a failed read can still roll back the checkout.
+            $order = $this->getOrderById($orderId);
+            if ($order === null) {
+                throw new \RuntimeException('New order could not be loaded.');
+            }
+            if (!$this->pdo->commit()) {
+                throw new \RuntimeException('Order commit could not be confirmed.');
+            }
+            return $order;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
