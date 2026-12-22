@@ -334,7 +334,22 @@ final class MysqlRepository
             if ((int)$old['stock'] !== $stock) {
                 $this->recordAudit($adminId, 'stock_change', 'products', $id, 'Changed stock of ' . $old['name'], (string)$old['stock'], (string)$stock);
             }
+
+            // Record changes to product availability.
+            if ((bool)$old['is_available'] !== $isAvailable) {
+                $this->recordAudit(
+                    $adminId,
+                    'availability_change',
+                    'products',
+                    $id,
+                    'Changed availability of ' . $old['name'],
+                    (bool)$old['is_available'] ? 'Available' : 'Hidden',
+                    $isAvailable ? 'Available' : 'Hidden'
+                );
+            }
+
             $this->pdo->commit();
+
             return $this->getProductById($id);
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
