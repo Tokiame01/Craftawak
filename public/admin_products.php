@@ -5,6 +5,7 @@ require_once dirname(__DIR__) . '/src/bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Security;
+use App\Core\ProductImage;
 use App\Core\Validator;
 
 $repo = repo();
