@@ -84,7 +84,7 @@ if ($file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                     'image_path'          => $imagePath,
                     'is_available'        => !empty($_POST['is_available']),
                     'is_featured'         => !empty($_POST['is_featured']),
-                    'low_stock_threshold' => max(1, (int)($_POST['low_stock_threshold'] ?? LOW_STOCK_THRESHOLD)),
+                    'low_stock_threshold' => max(1, (int)($_POST['low_stock_threshold'] ?? ($existing['low_stock_threshold'] ?? LOW_STOCK_THRESHOLD))),
                     'tag_ids'             => $_POST['tag_ids'] ?? [1],
                 ], (int)$admin['id']);
                 Security::flash('success', $pid ? 'Craft product updated and recorded in audit log.' : 'New Sarawak craft product added.');
