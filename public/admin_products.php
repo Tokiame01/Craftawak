@@ -109,5 +109,5 @@ render('admin/products', [
     'products'     => $productsResult['items'],
     'editProduct'  => $editProduct,
     'errors'       => $errors,
-    'extraScripts' => '<script src="assets/js/admin.js"></script>',
+    'extraScripts' => '<script src="assets/js/admin.js?v=3"></script>',
 ]);
