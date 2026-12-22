@@ -46,9 +46,25 @@ if (!is_array($body)) {
 $action = (string)($body['action'] ?? '');
 $productId = (int)($body['product_id'] ?? 0);
 
+$parseStrictPositiveInt = static function (mixed $raw): ?int {
+    if (is_int($raw)) {
+        return $raw >= 1 ? $raw : null;
+    }
+    if (is_string($raw)) {
+        $trimmed = trim($raw);
+        if ($trimmed !== '' && preg_match('/^[1-9]\d*$/', $trimmed)) {
+            return (int)$trimmed;
+        }
+    }
+    return null;
+};
+
 try {
     if ($action === 'add') {
-        $delta = max(1, (int)($body['quantity'] ?? 1));
+        $delta = array_key_exists('quantity', $body) ? $parseStrictPositiveInt($body['quantity']) : 1;
+        if ($delta === null) {
+            throw new \DomainException('Quantity must be a whole integer of at least 1.');
+        }
         $existingItems = $repo->getCartItems($userId, $guestToken);
         $currentQty = 0;
         foreach ($existingItems as $ei) {
@@ -62,10 +78,9 @@ try {
     }
 
     if ($action === 'update') {
-        $qty = (int)($body['quantity'] ?? 0);
-        if ($qty <= 0) {
-            $items = $repo->removeCartItem($userId, $guestToken, $productId);
-            Security::json(['ok' => true, 'message' => 'Item removed from cart.', 'cart' => $buildSummary($items)]);
+        $qty = array_key_exists('quantity', $body) ? $parseStrictPositiveInt($body['quantity']) : null;
+        if ($qty === null) {
+            throw new \DomainException('Quantity must be a whole integer of at least 1. Use Remove to delete an item.');
         }
         $items = $repo->setCartItem($userId, $guestToken, $productId, $qty);
         Security::json(['ok' => true, 'message' => 'Cart quantity updated.', 'cart' => $buildSummary($items)]);

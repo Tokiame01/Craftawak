@@ -130,8 +130,7 @@ $firstName = $user ? explode(' ', trim((string)$user['full_name']))[0] : '';
         </div>
       </div>
       <div class="footer-bottom">
-        <span>&copy; <?= date('Y') ?> Craftawak · Kuching, Sarawak · <?= DB_MODE === 'mysql' ? 'MariaDB Connected' : 'Demo Store Mode' ?></span>
-        <span>90% direct artisan payout · PDO SQL, CSRF, Bcrypt &amp; RBAC secured</span>
+        <span>&copy; <?= date('Y') ?> Craftawak · Kuching, Sarawak</span>
       </div>
     </div>
   </footer>
@@ -166,7 +165,7 @@ $firstName = $user ? explode(' ', trim((string)$user['full_name']))[0] : '';
   </dialog>
 
   <div id="app-toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/js/app.js?v=2"></script>
+  <script src="assets/js/app.js?v=4"></script>
   <?php if (!empty($extraScripts)) echo $extraScripts; ?>
 </body>
 </html>

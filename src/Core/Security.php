@@ -31,7 +31,8 @@ final class Security
         if (session_status() === PHP_SESSION_ACTIVE) return;
 
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443)
+            || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');

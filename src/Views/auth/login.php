@@ -56,10 +56,4 @@
   <p style="text-align:center;font-size:0.9rem;margin-top:1.1rem;color:var(--muted);">
     New to Craftawak? <a href="register.php?next=<?= rawurlencode($next) ?>"><strong>Create an account</strong></a>.
   </p>
-
-  <div class="alert alert--info" style="margin-top:1.25rem;font-size:0.82rem;">
-    <strong>Test Accounts (Seeded with Bcrypt Hashes):</strong><br>
-    Member: <code>aminah@craftawak.my</code> / <code>Kraf@Sarawak2026</code><br>
-    Admin: <code>admin@craftawak.my</code> / <code>Admin@Craft2026!</code>
-  </div>
 </div>

@@ -6,7 +6,8 @@
   <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
     <button type="button" class="btn btn--primary btn--sm" onclick="window.print()">Print Receipt</button>
     <?php if ($emailRecord): ?>
-      <button type="button" class="btn btn--gold btn--sm" onclick="document.getElementById('email-preview-dialog').showModal()">View Sent Email Notification</button>
+      <?php $emailIsSent = (($emailRecord['status'] ?? 'Logged') === 'Sent'); ?>
+      <button type="button" class="btn btn--gold btn--sm" onclick="document.getElementById('email-preview-dialog').showModal()"><?= $emailIsSent ? 'View Sent Email Notification' : 'View Logged Email Notification' ?></button>
     <?php endif; ?>
     <a href="orders.php" class="btn btn--outline btn--sm">&larr; My Orders</a>
   </div>
@@ -93,7 +94,7 @@
   <!-- Native modal dialog with light-dismiss (dialog & light-dismiss-a-dialog guides) -->
   <dialog id="email-preview-dialog" closedby="any" aria-labelledby="email-dialog-title">
     <div class="dialog__header">
-      <h1 id="email-dialog-title">Confirmation Email Notification</h1>
+      <h2 id="email-dialog-title">Confirmation Email Notification</h2>
       <form method="dialog" style="margin:0;">
         <button type="submit" class="dialog__close" aria-label="Close email preview">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -104,7 +105,7 @@
       <p style="font-size:0.84rem;color:var(--muted);margin-top:0;">
         <strong>To:</strong> <?= e($emailRecord['recipient_email']) ?><br>
         <strong>Subject:</strong> <?= e($emailRecord['subject']) ?><br>
-        <strong>Sent At:</strong> <?= e($emailRecord['sent_at']) ?> (Saved in <code>storage/emails/</code>)
+        <strong>Status:</strong> <?= e((string)($emailRecord['status'] ?? 'Logged')) ?> &middot; <strong>Recorded At:</strong> <?= e($emailRecord['sent_at']) ?> (Saved in <code>storage/emails/</code>)
       </p>
       <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">
         <?= $emailRecord['body_preview'] ?>

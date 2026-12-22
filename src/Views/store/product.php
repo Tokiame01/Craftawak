@@ -43,7 +43,7 @@
     <div style="display:flex;gap:12px;align-items:flex-end;margin-top:18px;flex-wrap:wrap;">
       <div class="field" style="width:96px;margin:0;">
         <label for="detail-qty">Quantity</label>
-        <input type="number" id="detail-qty" min="1" max="<?= $maxQty ?>" value="1" <?= $canBuy ? '' : 'disabled' ?>>
+        <input type="number" id="detail-qty" min="1" step="1" max="<?= $maxQty ?>" value="1" <?= $canBuy ? '' : 'disabled' ?>>
       </div>
       <button type="button" class="btn btn--primary" data-add-to-cart="<?= (int)$product['id'] ?>" data-qty-input="detail-qty" <?= $canBuy ? '' : 'disabled' ?>>
         <?= $canBuy ? 'Add to bag' : 'Unavailable' ?>

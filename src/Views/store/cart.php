@@ -43,6 +43,7 @@
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   max="<?= $maxQty ?>"
                   value="<?= (int)$it['quantity'] ?>"
                   data-cart-qty="<?= (int)$it['product_id'] ?>"
@@ -79,7 +80,7 @@
         <span id="cart-total"><?= rm($totals['total_amount']) ?></span>
       </div>
 
-      <div class="alert alert--info" style="margin:1rem 0;font-size:0.83rem;">
+      <div id="cart-shipping-banner" data-free-threshold="<?= number_format(FREE_SHIPPING_THRESHOLD, 2, '.', '') ?>" class="alert alert--info" style="margin:1rem 0;font-size:0.83rem;">
         <?php if ($totals['subtotal'] < FREE_SHIPPING_THRESHOLD): ?>
           Add <strong><?= rm(FREE_SHIPPING_THRESHOLD - $totals['subtotal']) ?></strong> more to unlock <strong>FREE nationwide shipping</strong>!
         <?php else: ?>

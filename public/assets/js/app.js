@@ -222,7 +222,8 @@
     e.preventDefault();
     const productId = parseInt(btn.dataset.addToCart, 10);
     const qtyInputId = btn.dataset.qtyInput;
-    const qty = qtyInputId ? Math.max(1, parseInt(document.getElementById(qtyInputId)?.value || '1', 10)) : 1;
+    const rawQty = qtyInputId ? String(document.getElementById(qtyInputId)?.value ?? '').trim() : '1';
+    const qty = /^[1-9]\d*$/.test(rawQty) ? parseInt(rawQty, 10) : rawQty;
     const isIconBtn = btn.classList.contains('cw-quick');
 
     btn.disabled = true;
@@ -258,6 +259,17 @@
       if (shipEl) shipEl.textContent = cart.totals.shipping_fee === 0 ? 'FREE' : formatRm(cart.totals.shipping_fee);
       if (totEl) totEl.textContent = formatRm(cart.totals.total_amount);
 
+      const bannerEl = document.getElementById('cart-shipping-banner');
+      if (bannerEl) {
+        const threshold = Number(bannerEl.dataset.freeThreshold || 250);
+        const subtotal = Number(cart.totals.subtotal || 0);
+        if (subtotal < threshold) {
+          bannerEl.innerHTML = `Add <strong>${formatRm(threshold - subtotal)}</strong> more to unlock <strong>FREE nationwide shipping</strong>!`;
+        } else {
+          bannerEl.innerHTML = '<strong>FREE nationwide shipping</strong> unlocked! Orders RM 500+ also receive an automatic 5% Craft Patron discount.';
+        }
+      }
+
       if (!cart.items.length) {
         location.reload();
         return;
@@ -272,7 +284,8 @@
       const input = e.target.closest('[data-cart-qty]');
       if (!input) return;
       const pid = parseInt(input.dataset.cartQty, 10);
-      const qty = parseInt(input.value, 10);
+      const rawQty = String(input.value ?? '').trim();
+      const qty = /^[1-9]\d*$/.test(rawQty) ? parseInt(rawQty, 10) : rawQty;
       try {
         const data = await callCartApi({ action: 'update', product_id: pid, quantity: qty });
         renderCartTotals(data.cart);
@@ -408,11 +421,15 @@
           headers: { Accept: 'application/json' },
           signal: catalogController.signal,
         });
-        const json = await res.json();
-        if (json.ok) renderCatalog(json.data);
+        let json = null;
+        try { json = await res.json(); } catch (_) {}
+        if (!res.ok || !json || !json.ok) {
+          throw new Error(json?.error || 'Unable to filter collection right now.');
+        }
+        renderCatalog(json.data);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          window.CraftawakToast('Unable to filter collection right now.', true);
+          window.CraftawakToast(err.message || 'Unable to filter collection right now.', true);
         }
       } finally {
         catalogGrid.style.opacity = '1';
