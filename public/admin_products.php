@@ -72,7 +72,7 @@ if ($file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
 
         if (empty($errors)) {
             $existing = $pid ? $repo->getProductById($pid) : null;
-            $imagePath = $upload['path'] ?? ($existing['image_path'] ?? 'assets/images/crafts/textile-1.webp');
+            $imagePath = $uploadPath ?? ($existing['image_path'] ?? 'assets/images/crafts/textile-1.webp');
             try {
                 $repo->saveProduct($pid, [
                     'category_id'         => (int)$_POST['category_id'],
