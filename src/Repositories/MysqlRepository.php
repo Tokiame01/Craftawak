@@ -43,40 +43,115 @@ final class MysqlRepository
 
     public function saveCategory(?int $id, array $data, int $adminId): array
     {
+        $data['name'] = trim($data['name']);
         $slug = self::slugify($data['name']);
-        if ($id === null) {
-            $stmt = $this->pdo->prepare(
-                'INSERT INTO categories (name, slug, description, sort_order, is_active)
-                 VALUES (:name, :slug, :description, :sort_order, :is_active)'
+
+        // Check for duplicate category names or slugs.
+        $sql = 'SELECT id FROM categories
+                WHERE (name = :name OR slug = :slug)';
+
+        $params = [
+            ':name' => $data['name'],
+            ':slug' => $slug,
+        ];
+
+        // Exclude the current category when editing.
+        if ($id !== null) {
+            $sql .= ' AND id <> :id';
+            $params[':id'] = $id;
+        }
+
+        $check = $this->pdo->prepare($sql);
+        $check->execute($params);
+
+        if ($check->fetchColumn() !== false) {
+            throw new DomainException(
+                'A category with this name or slug already exists.'
             );
-            $stmt->execute([
+        }
+
+        if ($id !== null) {
+            $old = $this->getCategoryById($id);
+
+            if (!$old) {
+                throw new DomainException('Category not found.');
+            }
+        }
+
+        try {
+            if ($id === null) {
+                $stmt = $this->pdo->prepare(
+                    'INSERT INTO categories
+                     (name, slug, description, sort_order, is_active)
+                     VALUES
+                     (:name, :slug, :description, :sort_order, :is_active)'
+                );
+            } else {
+                $stmt = $this->pdo->prepare(
+                    'UPDATE categories
+                     SET name = :name,
+                         slug = :slug,
+                         description = :description,
+                         sort_order = :sort_order,
+                         is_active = :is_active
+                     WHERE id = :id'
+                );
+            }
+
+            $values = [
                 ':name' => $data['name'],
                 ':slug' => $slug,
                 ':description' => $data['description'],
                 ':sort_order' => (int)($data['sort_order'] ?? 0),
                 ':is_active' => !empty($data['is_active']) ? 1 : 0,
-            ]);
+            ];
+
+            if ($id !== null) {
+                $values[':id'] = $id;
+            }
+
+            $stmt->execute($values);
+
+        } catch (\PDOException $e) {
+            // Handle duplicate entries during concurrent requests.
+            if ($e->getCode() === '23000'
+                && (int)($e->errorInfo[1] ?? 0) === 1062) {
+                throw new DomainException(
+                    'A category with this name or slug already exists.',
+                    0,
+                    $e
+                );
+            }
+
+            throw $e;
+        }
+
+        if ($id === null) {
             $newId = (int)$this->pdo->lastInsertId();
-            $this->recordAudit($adminId, 'category_update', 'categories', $newId, 'Created category ' . $data['name'], null, $data['name']);
+
+            $this->recordAudit(
+                $adminId,
+                'category_update',
+                'categories',
+                $newId,
+                'Created category ' . $data['name'],
+                null,
+                $data['name']
+            );
+
             return $this->getCategoryById($newId);
         }
 
-        $old = $this->getCategoryById($id);
-        if (!$old) {
-            throw new DomainException('Category not found.');
-        }
-        $stmt = $this->pdo->prepare(
-            'UPDATE categories SET name = :name, slug = :slug, description = :description, sort_order = :sort_order, is_active = :is_active WHERE id = :id'
+        $this->recordAudit(
+            $adminId,
+            'category_update',
+            'categories',
+            $id,
+            'Updated category ' . $data['name'],
+            $old['name'],
+            $data['name']
         );
-        $stmt->execute([
-            ':id' => $id,
-            ':name' => $data['name'],
-            ':slug' => $slug,
-            ':description' => $data['description'],
-            ':sort_order' => (int)($data['sort_order'] ?? 0),
-            ':is_active' => !empty($data['is_active']) ? 1 : 0,
-        ]);
-        $this->recordAudit($adminId, 'category_update', 'categories', $id, 'Updated category ' . $data['name'], $old['name'], $data['name']);
+
         return $this->getCategoryById($id);
     }
 
@@ -334,7 +409,22 @@ final class MysqlRepository
             if ((int)$old['stock'] !== $stock) {
                 $this->recordAudit($adminId, 'stock_change', 'products', $id, 'Changed stock of ' . $old['name'], (string)$old['stock'], (string)$stock);
             }
+
+            // Record changes to product availability.
+            if ((bool)$old['is_available'] !== $isAvailable) {
+                $this->recordAudit(
+                    $adminId,
+                    'availability_change',
+                    'products',
+                    $id,
+                    'Changed availability of ' . $old['name'],
+                    (bool)$old['is_available'] ? 'Available' : 'Hidden',
+                    $isAvailable ? 'Available' : 'Hidden'
+                );
+            }
+
             $this->pdo->commit();
+
             return $this->getProductById($id);
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {

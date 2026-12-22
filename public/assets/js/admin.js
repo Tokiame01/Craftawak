@@ -140,15 +140,30 @@
   if (filterForm) {
     const loadAnalytics = async () => {
       const params = new URLSearchParams(new FormData(filterForm));
+
       try {
-        const res = await fetch(`api/admin_analytics.php?${params.toString()}`);
+        const res = await fetch(
+          `api/admin_analytics.php?${params.toString()}`
+        );
+
         const json = await res.json();
-        if (json.ok) {
-          renderDashboard(json.analytics);
-          window.CraftawakToast('Dashboard analytics updated.');
+
+        if (!res.ok || !json.ok) {
+          window.CraftawakToast(
+            'Failed to refresh dashboard analytics. Previous data is still displayed.',
+            true
+          );
+          return;
         }
+
+        renderDashboard(json.analytics);
+        window.CraftawakToast('Dashboard analytics updated.');
+
       } catch (e) {
-        window.CraftawakToast('Failed to refresh dashboard analytics.', true);
+        window.CraftawakToast(
+          'Failed to refresh dashboard analytics. Previous data is still displayed.',
+          true
+        );
       }
     };
     filterForm.addEventListener('submit', (e) => { e.preventDefault(); loadAnalytics(); });

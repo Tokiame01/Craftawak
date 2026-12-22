@@ -17,5 +17,5 @@ render('admin/dashboard', [
     'analytics'     => $analytics,
     'categories'    => $categories,
     'businessRules' => BusinessRules::listSummary(),
-    'extraScripts'  => '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script><script src="assets/js/admin.js"></script>',
+    'extraScripts'  => '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script><script src="assets/js/admin.js?v=3"></script>',
 ]);
